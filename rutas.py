@@ -82,5 +82,11 @@ def ruta_recurso(*partes):
 # Al empaquetar con PyInstaller, la carpeta del .exe no queda en sys.path por
 # default — hace falta agregarla a mano para que `import config` (el archivo
 # de datos del usuario, al lado del .exe) funcione.
+#
+# Va AL FINAL de sys.path, no al principio: si la carpeta del .exe tiene .py de
+# una versión anterior (la persona corría la app con `python gui.py` y puso el
+# .exe en esa misma carpeta), al principio pisarían los módulos empaquetados y
+# el .exe correría con un facturar.py viejo. Al final solo se usa para lo que
+# no está empaquetado, que es config.py.
 if _frozen() and _base_datos() not in sys.path:
-    sys.path.insert(0, _base_datos())
+    sys.path.append(_base_datos())
