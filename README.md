@@ -35,6 +35,12 @@ Por eso se factura de la transferencia más vieja a la más nueva, y si la fecha
 de un cobro no se puede usar, sale con la fecha válida más cercana y el
 resultado lo avisa.
 
+**Remitentes ocultos:** las transferencias de los mails que se cargan en
+"Remitentes ocultos" (o con el botón "Ocultar" de cada fila) no aparecen al
+buscar. Sirve para las que nunca se facturan, como las que la persona se manda
+desde otra cuenta. Se guardan en `remitentes_ocultos.json`; es solo un filtro
+de la lista, no toca el historial.
+
 También tiene una pestaña de historial de facturación (con filtro por
 período) que puede reconstruirse en vivo consultando directamente a ARCA,
 además de leer el registro local.
@@ -284,6 +290,7 @@ Variante Mercado Pago:
 - `gui.py` / `gui.html` — interfaz de escritorio (pywebview).
 - `consultar_transferencias.py` — búsqueda de transferencias recibidas en
   Mercado Pago.
+- `remitentes.py` — lista de mails cuyas transferencias no se muestran.
 - `main.py` — versión por consola del mismo flujo, útil para debug.
 
 Variante Banco Galicia:

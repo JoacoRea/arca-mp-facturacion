@@ -91,6 +91,8 @@ def filtrar_candidatos(pagos):
                 "fecha": fecha_argentina(p["date_created"]),
                 "monto": p["transaction_amount"],
                 "de": nombre,
+                # Aparte del nombre: es lo que se usa para ocultar remitentes.
+                "email": (payer.get("email") or "").strip().lower(),
                 "metodo": metodo,
                 "operacion": operacion
             })

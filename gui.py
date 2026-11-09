@@ -18,6 +18,7 @@ import consultar_transferencias as mp
 import comprobante
 import facturar
 import historial
+import remitentes
 
 registro.configurar("facturacion_arca")
 log = logging.getLogger("facturacion_arca")
@@ -255,6 +256,19 @@ class Api:
         log.info("Consulta de historial a ARCA: periodo=%s, encontradas=%s", periodo, len(registros))
         return {"ok": True, "registros": registros, "total": total}
 
+
+    # --- Remitentes ocultos ---
+    def remitentes_ocultos(self):
+        return {"ok": True, "lista": remitentes.cargar()}
+
+    def guardar_remitentes_ocultos(self, lista):
+        try:
+            lista = remitentes.guardar(lista)
+        except Exception as e:
+            log.exception("Error guardando los remitentes ocultos")
+            return {"ok": False, "error": str(e)}
+        log.info("Remitentes ocultos guardados: %s", len(lista))
+        return {"ok": True, "lista": lista}
 
     # --- Comprobante en PDF ---
     def datos_emisor(self):

@@ -271,6 +271,25 @@
 
   .col-monto { font-weight: 700; color: var(--rose-600); }
   .col-de { color: var(--plum-700); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .col-de { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .de-texto { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .btn-ocultar {
+    flex: none;
+    border: none;
+    background: var(--tint);
+    color: var(--plum-500);
+    border-radius: 8px;
+    padding: 3px 8px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity .12s ease, background .12s ease;
+  }
+  .item:hover .btn-ocultar, .btn-ocultar:focus-visible { opacity: 1; }
+  .btn-ocultar:hover { background: var(--tint-strong); }
+  .btn-ocultar:focus-visible { outline: none; box-shadow: var(--focus-ring); }
   .col-metodo {
     font-size: 11px;
     color: var(--plum-500);
@@ -582,6 +601,21 @@
   .modal .fila-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .modal .acciones { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
   .modal .wizard-error { margin: 0; max-width: none; }
+  .modal textarea {
+    width: 100%;
+    min-height: 160px;
+    resize: vertical;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1.5px solid var(--blush-200);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--plum-900);
+    outline: none;
+    box-sizing: border-box;
+  }
+  .modal textarea:focus { border-color: var(--rose-400); box-shadow: var(--focus-ring); }
 </style>
 </head>
 <body>
@@ -732,6 +766,7 @@
             <input type="number" id="montoMax" placeholder="$ ∞">
           </div>
           <button id="btnBuscar" class="btn btn-primary">Buscar transferencias</button>
+          <button id="btnOcultos" class="btn btn-ghost" type="button">Remitentes ocultos</button>
           <span id="status" class="status"></span>
         </section>
 
@@ -824,8 +859,22 @@
     </section>
   </div>
 
+  <div id="modalOcultos" class="modal-fondo" hidden>
+    <section class="card modal" role="dialog" aria-modal="true" aria-labelledby="modalOcultosTitulo">
+      <h2 id="modalOcultosTitulo">Remitentes ocultos</h2>
+      <p class="modal-texto">Las transferencias de estos mails no aparecen al buscar. Sirve para las que nunca se facturan, como las que te mandás vos desde otra cuenta. Un mail por renglón.</p>
+      <textarea id="oTexto" spellcheck="false" placeholder="ejemplo@gmail.com"></textarea>
+      <p id="modalOcultosError" class="wizard-error" hidden></p>
+      <div class="acciones">
+        <button id="btnOcultosCancelar" class="btn btn-ghost" type="button">Cancelar</button>
+        <button id="btnOcultosGuardar" class="btn btn-primary" type="button">Guardar</button>
+      </div>
+    </section>
+  </div>
+
 <script>
 let candidatos = [];
+let remitentesOcultos = new Set();
 
 // Escapa datos dinámicos antes de interpolarlos en innerHTML. Los nombres de
 // pagadores vienen de Mercado Pago (texto externo): sin esto, un nombre con
@@ -870,10 +919,19 @@ async function buscar() {
   render();
 }
 
+function estaOculto(c) {
+  return remitentesOcultos.has((c.email || "").toLowerCase()) ||
+    remitentesOcultos.has(String(c.de || "").trim().toLowerCase());
+}
+
+function candidatosVisibles() {
+  return candidatos.filter((c) => !estaOculto(c));
+}
+
 function candidatosFiltrados() {
   const min = parseFloat(document.getElementById("montoMin").value);
   const max = parseFloat(document.getElementById("montoMax").value);
-  return candidatos.filter((c) => {
+  return candidatosVisibles().filter((c) => {
     if (!isNaN(min) && c.monto < min) return false;
     if (!isNaN(max) && c.monto > max) return false;
     return true;
@@ -886,12 +944,15 @@ function render() {
   const status = document.getElementById("status");
   cont.innerHTML = "";
 
+  const visibles = candidatosVisibles().length;
+  const ocultas = candidatos.length - visibles;
   status.textContent = candidatos.length
-    ? `${lista.length} de ${candidatos.length} transferencias`
+    ? `${lista.length} de ${visibles} transferencias` + (ocultas ? ` · ${ocultas} ${ocultas === 1 ? "oculta" : "ocultas"}` : "")
     : "";
 
   if (candidatos.length && !lista.length) {
-    cont.innerHTML = `<div class="empty-state"><span class="emoji">🔍</span>Ninguna transferencia coincide con ese rango de monto.</div>`;
+    const motivo = visibles ? "con ese rango de monto" : "que no sea de un remitente oculto";
+    cont.innerHTML = `<div class="empty-state"><span class="emoji">🔍</span>No hay ninguna transferencia ${motivo}.</div>`;
     document.getElementById("footer").hidden = true;
     return;
   }
@@ -911,7 +972,7 @@ function render() {
       <span class="chk"><input type="checkbox" data-id="${esc(c.id)}" ${disabled}></span>
       <span class="col-fecha" data-label="Fecha">${esc(c.fecha)}</span>
       <span class="col-monto" data-label="Monto">$${esc(c.monto)}</span>
-      <span class="col-de" data-label="De">${esc(c.de)}</span>
+      <span class="col-de" data-label="De"><span class="de-texto">${esc(c.de)}</span>${c.email ? `<button type="button" class="btn-ocultar" data-email="${esc(c.email)}" title="No mostrar más las transferencias de ${esc(c.email)}">Ocultar</button>` : ""}</span>
       <span class="col-metodo" data-label="Método">${esc(c.metodo)}</span>
       <span class="col-resultado" data-label="Resultado">${resultadoHtml}</span>
     `;
@@ -1346,8 +1407,70 @@ function configurarComprobante() {
   });
 }
 
+// --- Remitentes ocultos ---
+async function cargarRemitentesOcultos() {
+  try {
+    const resp = await window.pywebview.api.remitentes_ocultos();
+    if (resp.ok) remitentesOcultos = new Set(resp.lista);
+  } catch (e) {}
+}
+
+async function guardarRemitentesOcultos(lista) {
+  const resp = await window.pywebview.api.guardar_remitentes_ocultos(lista);
+  if (resp.ok) {
+    remitentesOcultos = new Set(resp.lista);
+    if (candidatos.length) render();
+  }
+  return resp;
+}
+
+function abrirModalOcultos() {
+  document.getElementById("oTexto").value = [...remitentesOcultos].join("\n");
+  document.getElementById("modalOcultosError").hidden = true;
+  document.getElementById("modalOcultos").hidden = false;
+  document.getElementById("oTexto").focus();
+}
+
+function cerrarModalOcultos() {
+  document.getElementById("modalOcultos").hidden = true;
+}
+
+function configurarOcultos() {
+  document.getElementById("btnOcultos").addEventListener("click", abrirModalOcultos);
+  document.getElementById("btnOcultosCancelar").addEventListener("click", cerrarModalOcultos);
+  document.getElementById("modalOcultos").addEventListener("keydown", (evento) => {
+    if (evento.key === "Escape") cerrarModalOcultos();
+  });
+  document.getElementById("btnOcultosGuardar").addEventListener("click", async () => {
+    const btn = document.getElementById("btnOcultosGuardar");
+    btn.disabled = true;
+    const lista = document.getElementById("oTexto").value.split(/[\n,;]+/);
+    const resp = await guardarRemitentesOcultos(lista);
+    btn.disabled = false;
+    if (!resp.ok) {
+      const error = document.getElementById("modalOcultosError");
+      error.textContent = resp.error;
+      error.hidden = false;
+      return;
+    }
+    cerrarModalOcultos();
+  });
+
+  // Atajo desde la lista: ocultar el remitente de una fila sin abrir el modal.
+  document.getElementById("lista").addEventListener("click", async (evento) => {
+    const boton = evento.target.closest(".btn-ocultar");
+    if (!boton) return;
+    const email = boton.dataset.email;
+    if (!confirm(`¿No mostrar más las transferencias de ${email}?\n\nSe puede deshacer desde "Remitentes ocultos".`)) return;
+    const resp = await guardarRemitentesOcultos([...remitentesOcultos, email]);
+    if (!resp.ok) alert("No se pudo guardar: " + resp.error);
+  });
+}
+
 esperarApi().then(async () => {
   await aplicarTema();
+  await cargarRemitentesOcultos();
+  configurarOcultos();
 
   document.getElementById("btnBuscar").addEventListener("click", buscar);
   document.getElementById("btnFacturar").addEventListener("click", facturarSeleccionadas);

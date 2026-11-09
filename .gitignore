@@ -9,6 +9,7 @@ credenciales.json
 historial_facturas.json
 datos_emisor.json
 asistente_borrador.json
+remitentes_ocultos.json
 comprobantes/
 
 # Archivos temporales que generaban versiones viejas de login.py (hoy la firma es en memoria)
