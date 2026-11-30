@@ -14,11 +14,21 @@ WSFE_WSDL = "https://servicios1.afip.gov.ar/wsfev1/service.asmx?WSDL"
 
 class SSLAdapter(HTTPAdapter):
     """Adapter que baja el nivel de seguridad SSL para servidores viejos como los de ARCA."""
-    def init_poolmanager(self, *args, **kwargs):
+    @staticmethod
+    def _ctx():
         ctx = ssl.create_default_context()
         ctx.set_ciphers("DEFAULT:@SECLEVEL=1")
-        kwargs["ssl_context"] = ctx
+        return ctx
+
+    def init_poolmanager(self, *args, **kwargs):
+        kwargs["ssl_context"] = self._ctx()
         return super().init_poolmanager(*args, **kwargs)
+
+    # Detrás de un proxy HTTPS (p. ej. en la nube) requests usa este pool en vez
+    # del de arriba; sin esto, ARCA corta con "dh key too small".
+    def proxy_manager_for(self, *args, **kwargs):
+        kwargs["ssl_context"] = self._ctx()
+        return super().proxy_manager_for(*args, **kwargs)
 
 
 _client = None
