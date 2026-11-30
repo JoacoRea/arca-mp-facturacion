@@ -75,6 +75,11 @@ cualquier otra persona sin que necesite instalar nada más.
 - `registro.py` — logging a archivo (`beauty_biller.log`) para poder
   diagnosticar problemas sin acceso directo a la pantalla del usuario.
 - `main.py` — versión por consola del mismo flujo, útil para debug.
+- `emitir_a_cuit.py` — emite una Factura C a un CUIT (empresa) y arma el PDF
+  con el formato de ARCA. Sin GUI ni `config.py`: pensado para una tarea
+  programada en la nube (certificado y clave en las variables de entorno
+  `ARCA_CERT` / `ARCA_KEY`, en base64). Ver el docstring para el formato de
+  `datos.json` y el modo `--prueba`.
 
 ## Notas
 

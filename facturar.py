@@ -14,11 +14,21 @@ WSFE_WSDL = "https://servicios1.afip.gov.ar/wsfev1/service.asmx?WSDL"
 
 class SSLAdapter(HTTPAdapter):
     """Adapter que baja el nivel de seguridad SSL para servidores viejos como los de ARCA."""
-    def init_poolmanager(self, *args, **kwargs):
+    @staticmethod
+    def _ctx():
         ctx = ssl.create_default_context()
         ctx.set_ciphers("DEFAULT:@SECLEVEL=1")
-        kwargs["ssl_context"] = ctx
+        return ctx
+
+    def init_poolmanager(self, *args, **kwargs):
+        kwargs["ssl_context"] = self._ctx()
         return super().init_poolmanager(*args, **kwargs)
+
+    # Detrás de un proxy HTTPS (p. ej. en la nube) requests usa este pool en vez
+    # del de arriba; sin esto, ARCA corta con "dh key too small".
+    def proxy_manager_for(self, *args, **kwargs):
+        kwargs["ssl_context"] = self._ctx()
+        return super().proxy_manager_for(*args, **kwargs)
 
 
 _client = None
@@ -45,12 +55,16 @@ def _errores_arca(resultado):
     return []
 
 
-def emitir_factura_c(importe, fecha=None, concepto=2, doc_tipo=99, doc_nro=0):
+def emitir_factura_c(importe, fecha=None, concepto=2, doc_tipo=99, doc_nro=0,
+                     cond_iva_receptor=5, serv_desde=None, serv_hasta=None, vto_pago=None):
     """Emite una Factura C en ARCA (WSFEv1) por `importe`.
 
     fecha: datetime.date/datetime a usar como fecha del comprobante (hoy si no se pasa).
     doc_tipo/doc_nro: 99/0 = Consumidor Final (default). Pasar 80/CUIT o 96/DNI si en
     algún momento se factura a alguien identificado.
+    cond_iva_receptor: 5 = Consumidor Final, 1 = IVA Responsable Inscripto, 6 = Monotributo.
+    serv_desde/serv_hasta/vto_pago: dates del período facturado y vencimiento del
+    pago; si no se pasan, se usa la fecha del comprobante.
 
     Devuelve un dict:
       {"ok": True, "cae": ..., "vencimiento_cae": ..., "numero": ..., "pto_vta": ...}
@@ -68,6 +82,9 @@ def emitir_factura_c(importe, fecha=None, concepto=2, doc_tipo=99, doc_nro=0):
     proximo_nro = ultimo.CbteNro + 1
 
     fecha_cbte = (fecha or datetime.datetime.now(login.ZONA_AR)).strftime("%Y%m%d")
+
+    def _f(d):
+        return d.strftime("%Y%m%d") if d else fecha_cbte
 
     factura = {
         "FeCabReq": {"CantReg": 1, "PtoVta": PTO_VTA, "CbteTipo": CBTE_TIPO},
@@ -87,10 +104,10 @@ def emitir_factura_c(importe, fecha=None, concepto=2, doc_tipo=99, doc_nro=0):
                 "ImpTrib": 0,
                 "MonId": "PES",
                 "MonCotiz": 1,
-                "CondicionIVAReceptorId": 5,  # 5 = Consumidor Final
-                "FchServDesde": fecha_cbte,
-                "FchServHasta": fecha_cbte,
-                "FchVtoPago": fecha_cbte,
+                "CondicionIVAReceptorId": cond_iva_receptor,
+                "FchServDesde": _f(serv_desde),
+                "FchServHasta": _f(serv_hasta),
+                "FchVtoPago": _f(vto_pago),
             }]
         }
     }
